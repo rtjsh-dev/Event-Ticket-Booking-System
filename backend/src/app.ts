@@ -1,13 +1,19 @@
+import "dotenv/config";
 import { fastify } from "fastify";
 import authRoutes from "./modules/auth/auth.routes.js";
+import userRoutes from "./modules/users/user.routes.js";
+import { prisma } from "./shared/db/prisma.js";
 
 const app = fastify();
+app.decorateRequest("authUser", null);
+app.addHook("onClose", async () => prisma.$disconnect());
 
 app.get("/health", async (req, res) => {
     return { message: "okay" };
 });
 
 app.register(authRoutes, { prefix: "/auth" });
+app.register(userRoutes, { prefix: "/users" });
 
 // graceful shutdown
 const listeners = ['SIGINT', 'SIGTERM']
@@ -20,8 +26,9 @@ listeners.forEach((signal) => {
 
 const start = async () => {
     try {
-        await app.listen({ port: 3000 });
-        console.log("Server is running on http://localhost:3000");
+        const port = Number(process.env.PORT ?? 3000);
+        await app.listen({ port, host: "0.0.0.0" });
+        console.log(`Server is running on http://localhost:${port}`);
     } catch (err) {
         console.error(err);
         process.exit(1);
