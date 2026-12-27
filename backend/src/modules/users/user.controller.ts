@@ -25,6 +25,10 @@ export async function updateMeHandler(req: FastifyRequest, reply: FastifyReply) 
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
       return reply.code(409).send({ error: "ACCOUNT_EXISTS", message: "Email or username is already in use" });
     }
+    // The account can be deleted while its access token is still valid.
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2025") {
+      return reply.code(404).send({ error: "USER_NOT_FOUND", message: "User not found" });
+    }
     throw error;
   }
 }

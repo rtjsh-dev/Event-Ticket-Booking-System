@@ -16,8 +16,8 @@ PostgreSQL runs on `localhost:5432` and stores its data in the `postgres_data` D
 
 ## Authentication and user endpoints
 
-- `POST /auth/register` — `{ "username", "email", "password" }`; creates a customer and returns user, access token, and refresh token.
-- `POST /auth/login` — `{ "identifier", "password" }` (or `email` or `username` in place of `identifier`).
+- `POST /auth/register` — `{ "username", "email", "password", "role"? }`; `role` is `customer` (default) or `organizer`. Returns user (including `role`), access token, and refresh token.
+- `POST /auth/login` — `{ "identifier", "password" }` (or `email` or `username` in place of `identifier`); returns user (including `role`), access token, and refresh token.
 - `POST /auth/refresh` — `{ "refreshToken" }`; rotates the refresh token and returns a new token pair.
 - `POST /auth/logout` — `{ "refreshToken" }`; revokes that refresh token.
 - `GET /users/me` — returns the authenticated user's profile.
@@ -25,3 +25,7 @@ PostgreSQL runs on `localhost:5432` and stores its data in the `postgres_data` D
 - `DELETE /users/me` — deletes the authenticated user's account.
 
 Use `Authorization: Bearer <accessToken>` for `/users/me`. Passwords are hashed with bcrypt; refresh tokens are stored as SHA-256 hashes. Access tokens expire after 15 minutes and refresh tokens after 30 days.
+
+Restrict a route by role with `{ preHandler: [authenticate, requireRole("organizer")] }`; other roles receive `403 FORBIDDEN`.
+
+Per IP address, `/auth/register` allows 5 requests per minute and `/auth/login` allows 10. Beyond that they return `429 RATE_LIMITED` with a `Retry-After` header. Counts are held in memory, per server process.
