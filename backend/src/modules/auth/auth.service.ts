@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "../../shared/db/prisma.js";
+import type { Role } from "./roles.js";
 
 const accessTtlSeconds = 15 * 60;
 const refreshTtlSeconds = 30 * 24 * 60 * 60;
@@ -12,7 +13,7 @@ if (secret.length < 32) {
 }
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-const safeUser = (user: { id: string; email: string; username: string; role: string; createdAt: Date }) => ({
+const safeUser = (user: AuthUser) => ({
   id: user.id,
   email: user.email,
   username: user.username,
@@ -20,7 +21,7 @@ const safeUser = (user: { id: string; email: string; username: string; role: str
   createdAt: user.createdAt,
 });
 
-type AuthUser = { id: string; email: string; username: string; role: string; createdAt: Date };
+type AuthUser = { id: string; email: string; username: string; role: Role; createdAt: Date };
 
 async function issueTokens(user: AuthUser) {
   const { accessToken, refreshToken } = makeTokenPair(user);
@@ -52,10 +53,10 @@ function makeTokenPair(user: AuthUser) {
   return { accessToken, refreshToken };
 }
 
-export async function register(input: { username: string; email: string; password: string }) {
+export async function register(input: { username: string; email: string; password: string; role: Role }) {
   const passwordHash = await bcrypt.hash(input.password, 12);
   const user = await prisma.user.create({
-    data: { username: input.username, email: input.email.toLowerCase(), passwordHash },
+    data: { username: input.username, email: input.email.toLowerCase(), passwordHash, role: input.role },
   });
   return issueTokens(user);
 }

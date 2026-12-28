@@ -1,11 +1,13 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { login, register, revokeRefreshToken, rotateRefreshToken } from "./auth.service.js";
+import { roleSchema } from "./roles.js";
 
 const registerBody = z.strictObject({
   username: z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_]+$/),
   email: z.email().max(254),
   password: z.string().min(8).max(72),
+  role: roleSchema.default("customer"),
 });
 const loginBody = z.strictObject({
   identifier: z.string().trim().min(1).max(254).optional(),
