@@ -34,7 +34,15 @@ export async function updateMeHandler(req: FastifyRequest, reply: FastifyReply) 
 }
 
 export async function deleteMeHandler(req: FastifyRequest, reply: FastifyReply) {
-  const result = await deleteUser(req.authUser!.id);
-  if (result.count === 0) return reply.code(404).send({ error: "USER_NOT_FOUND", message: "User not found" });
-  return reply.code(204).send();
+  try {
+    const result = await deleteUser(req.authUser!.id);
+    if (result.count === 0) return reply.code(404).send({ error: "USER_NOT_FOUND", message: "User not found" });
+    return reply.code(204).send();
+  } catch (error) {
+    // Venues reference their organizer, so the database refuses the delete.
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2003") {
+      return reply.code(409).send({ error: "ACCOUNT_IN_USE", message: "Account owns venues and cannot be deleted" });
+    }
+    throw error;
+  }
 }

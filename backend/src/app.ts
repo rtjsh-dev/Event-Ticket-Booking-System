@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { fastify } from "fastify";
+import apiV1 from "./api-v1.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import userRoutes from "./modules/users/user.routes.js";
 import { prisma } from "./shared/db/prisma.js";
@@ -14,6 +15,7 @@ app.get("/health", async (req, res) => {
 
 app.register(authRoutes, { prefix: "/auth" });
 app.register(userRoutes, { prefix: "/users" });
+app.register(apiV1, { prefix: "/api/v1" });
 
 // graceful shutdown
 const listeners = ['SIGINT', 'SIGTERM']

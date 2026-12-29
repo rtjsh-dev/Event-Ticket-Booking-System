@@ -12,6 +12,18 @@ enum Role {
   organizer
 }
 
+enum EventStatus {
+  draft
+  published
+  cancelled
+}
+
+enum SeatStatus {
+  available
+  reserved
+  sold
+}
+
 model User {
   id           String         @id @default(uuid()) @db.Uuid
   email        String         @unique
@@ -21,6 +33,7 @@ model User {
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz
   refreshTokens RefreshToken[]
+  venues       Venue[]
 
   @@map("users")
 }
@@ -36,4 +49,58 @@ model RefreshToken {
 
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+model Venue {
+  id          String  @id @default(uuid()) @db.Uuid
+  organizerId String  @map("organizer_id") @db.Uuid
+  name        String
+  city        String
+  organizer   User    @relation(fields: [organizerId], references: [id])
+  seats       Seat[]
+  events      Event[]
+
+  @@map("venues")
+}
+
+model Seat {
+  id         String      @id @default(uuid()) @db.Uuid
+  venueId    String      @map("venue_id") @db.Uuid
+  section    String
+  rowLabel   String      @map("row_label")
+  seatNumber Int         @map("seat_number")
+  category   String
+  venue      Venue       @relation(fields: [venueId], references: [id])
+  eventSeats EventSeat[]
+
+  @@unique([venueId, section, rowLabel, seatNumber])
+  @@map("seats")
+}
+
+model Event {
+  id           String      @id @default(uuid()) @db.Uuid
+  venueId      String      @map("venue_id") @db.Uuid
+  title        String
+  startsAt     DateTime    @map("starts_at") @db.Timestamptz
+  status       EventStatus @default(draft)
+  queueEnabled Boolean     @default(false) @map("queue_enabled")
+  venue        Venue       @relation(fields: [venueId], references: [id])
+  seats        EventSeat[]
+
+  @@index([status, startsAt])
+  @@map("events")
+}
+
+// booking_id is added together with the bookings table.
+model EventSeat {
+  id         String     @id @default(uuid()) @db.Uuid
+  eventId    String     @map("event_id") @db.Uuid
+  seatId     String     @map("seat_id") @db.Uuid
+  priceCents Int        @map("price_cents")
+  status     SeatStatus @default(available)
+  event      Event      @relation(fields: [eventId], references: [id])
+  seat       Seat       @relation(fields: [seatId], references: [id])
+
+  @@unique([eventId, seatId])
+  @@map("event_seats")
 }

@@ -30,6 +30,18 @@ Restrict a route by role with `{ preHandler: [authenticate, requireRole("organiz
 
 Per IP address, `/auth/register` allows 5 requests per minute and `/auth/login` allows 10. Beyond that they return `429 RATE_LIMITED` with a `Retry-After` header. Counts are held in memory, per server process.
 
+## Venue and event endpoints
+
+Base path `/api/v1`. Errors have the form `{ "error": { "code", "message" } }`, except 401 and 403 responses from the shared auth guards, which still use the auth endpoints' flat format.
+
+- `POST /venues` (organizer): `{ "name", "city" }`.
+- `POST /venues/:id/seats` (organizer): `{ "rows": [{ "section", "rowLabel", "category", "firstSeat"?, "seatCount" }] }`; numbers seats from `firstSeat` (default 1). Up to 5000 seats per request, all or nothing.
+- `POST /events` (organizer): `{ "venueId", "title", "startsAt", "queueEnabled"? }`; creates a draft. `startsAt` is ISO 8601 with a time zone.
+- `POST /events/:id/publish` (organizer): `{ "prices": { "VIP": 5000, "regular": 2000 } }`; prices are in cents, one per seat category in the venue. Copies the venue's seats into the event. Seats added to the venue later are not included.
+- `GET /events?limit=20&cursor=...`: upcoming published events by start time. Pass `nextCursor` as `cursor` to get the next page.
+- `GET /events/:id`: event detail. Drafts return 404.
+- `GET /events/:id/seats`: seat map with price and status.
+
 ## Tests
 
 ```sh

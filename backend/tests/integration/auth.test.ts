@@ -6,6 +6,7 @@ import { authenticate, requireRole } from "../../src/modules/auth/authenticate.j
 import authRoutes from "../../src/modules/auth/auth.routes.js";
 import userRoutes from "../../src/modules/users/user.routes.js";
 import { prisma } from "../../src/shared/db/prisma.js";
+import { resetDatabase } from "./reset-database.js";
 
 const ada = { username: "Ada_Lovelace", email: "ADA@example.com", password: "correct horse battery" };
 const grace = { username: "grace", email: "grace@example.com", password: "another long password" };
@@ -28,7 +29,7 @@ async function register(input: object) {
 }
 
 beforeEach(async () => {
-  await prisma.user.deleteMany(); // refresh tokens cascade
+  await resetDatabase();
   app = Fastify();
   app.decorateRequest("authUser", null);
   app.register(authRoutes, { prefix: "/auth" });
@@ -139,6 +140,14 @@ describe("/users/me", () => {
     expect((await me("PATCH", accessToken, { username: "ghost" })).statusCode).toBe(404);
     expect((await me("DELETE", accessToken)).statusCode).toBe(404);
     expect((await post("/auth/refresh", { refreshToken })).statusCode).toBe(401);
+  });
+
+  it("refuses to delete an organizer who owns venues", async () => {
+    const { user, accessToken } = await register({ ...ada, role: "organizer" });
+    await prisma.venue.create({ data: { organizerId: user.id, name: "Hall", city: "Kathmandu" } });
+    const response = await me("DELETE", accessToken);
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error).toBe("ACCOUNT_IN_USE");
   });
 
   it("rejects expired access tokens and refresh tokens used as access tokens", async () => {
