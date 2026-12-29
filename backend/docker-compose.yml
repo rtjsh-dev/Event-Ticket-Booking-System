@@ -17,5 +17,23 @@ services:
       timeout: 3s
       retries: 10
 
+  # Used by pnpm test:integration. Data is in memory and lost when it stops.
+  postgres-test:
+    image: postgres:17-alpine
+    container_name: ticket-booking-postgres-test
+    environment:
+      POSTGRES_DB: ticket_booking_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ticket_booking_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   postgres_data:

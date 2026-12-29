@@ -29,3 +29,13 @@ Use `Authorization: Bearer <accessToken>` for `/users/me`. Passwords are hashed 
 Restrict a route by role with `{ preHandler: [authenticate, requireRole("organizer")] }`; other roles receive `403 FORBIDDEN`.
 
 Per IP address, `/auth/register` allows 5 requests per minute and `/auth/login` allows 10. Beyond that they return `429 RATE_LIMITED` with a `Retry-After` header. Counts are held in memory, per server process.
+
+## Tests
+
+```sh
+pnpm test               # unit tests, no database needed
+pnpm db:test:up         # start the test database on localhost:5433
+pnpm test:integration   # apply migrations and test against that database
+```
+
+Integration tests delete all rows between tests. To use another database, set `TEST_DATABASE_URL`; its name must end in `_test`.
