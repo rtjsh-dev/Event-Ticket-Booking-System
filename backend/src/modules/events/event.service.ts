@@ -64,6 +64,22 @@ export async function publishEvent(organizerId: string, eventId: string, prices:
   });
 }
 
+export async function cancelEvent(organizerId: string, eventId: string) {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { venue: { select: { organizerId: true } } },
+  });
+  if (!event) throw notFound("Event not found");
+  if (event.venue.organizerId !== organizerId) throw forbidden("You do not own this event");
+
+  const cancelled = await prisma.event.updateMany({
+    where: { id: eventId, status: "published", startsAt: { gt: new Date() } },
+    data: { status: "cancelled" },
+  });
+  if (!cancelled.count) throw conflict("Only upcoming published events can be cancelled");
+  return getEvent(eventId);
+}
+
 export async function listEvents(limit: number, cursor?: EventCursor) {
   const rows = await prisma.event.findMany({
     where: {
@@ -89,7 +105,8 @@ export async function getEvent(id: string) {
 }
 
 export async function getSeatMap(eventId: string) {
-  await getEvent(eventId);
+  const event = await getEvent(eventId);
+  if (event.status === "cancelled") throw conflict("Event has been cancelled");
   const rows = await prisma.eventSeat.findMany({
     where: { eventId },
     orderBy: [{ seat: { section: "asc" } }, { seat: { rowLabel: "asc" } }, { seat: { seatNumber: "asc" } }],

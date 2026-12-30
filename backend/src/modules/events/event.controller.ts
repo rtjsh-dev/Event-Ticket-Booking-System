@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { validationError } from "../../shared/errors/app-error.js";
-import { createEvent, getEvent, getSeatMap, listEvents, publishEvent, type EventCursor } from "./event.service.js";
+import { cancelEvent, createEvent, getEvent, getSeatMap, listEvents, publishEvent, type EventCursor } from "./event.service.js";
 
 const idParams = z.object({ id: z.uuid() });
 const createBody = z.strictObject({
@@ -42,6 +42,11 @@ export async function publishEventHandler(req: FastifyRequest, reply: FastifyRep
   const { id } = idParams.parse(req.params);
   const { prices } = publishBody.parse(req.body);
   return reply.send(await publishEvent(req.authUser!.id, id, new Map(Object.entries(prices))));
+}
+
+export async function cancelEventHandler(req: FastifyRequest, reply: FastifyReply) {
+  const { id } = idParams.parse(req.params);
+  return reply.send(await cancelEvent(req.authUser!.id, id));
 }
 
 export async function listEventsHandler(req: FastifyRequest, reply: FastifyReply) {

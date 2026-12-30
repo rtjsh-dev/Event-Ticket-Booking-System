@@ -69,10 +69,14 @@ afterEach(() => app.close());
 afterAll(() => prisma.$disconnect());
 
 describe("access", () => {
-  it("allows only organizers to create and publish", async () => {
-    for (const path of ["/venues", `/venues/${randomUUID()}/seats`, "/events", `/events/${randomUUID()}/publish`]) {
-      expect((await post(path, null, {})).statusCode).toBe(401);
-      expect((await post(path, customer, {})).statusCode).toBe(403);
+  it("allows only organizers to create, publish and cancel", async () => {
+    for (const path of ["/venues", `/venues/${randomUUID()}/seats`, "/events", `/events/${randomUUID()}/publish`, `/events/${randomUUID()}/cancel`]) {
+      const anonymous = await post(path, null, {});
+      expect(anonymous.statusCode).toBe(401);
+      expect(anonymous.json().error.code).toBe("UNAUTHORIZED");
+      const denied = await post(path, customer, {});
+      expect(denied.statusCode).toBe(403);
+      expect(denied.json().error.code).toBe("FORBIDDEN");
     }
   });
 
@@ -199,5 +203,31 @@ describe("events", () => {
     expect(pages).toBe(3);
     expect(seen).toEqual([ids[4], ...ids.slice(1, 4).sort(), ids[0]]);
     expect((await get("/events?cursor=garbage")).statusCode).toBe(400);
+  });
+});
+
+describe("event cancellation", () => {
+  it("allows the owner to cancel once, keeping the public status and closing the seat map", async () => {
+    const id = await createEvent(await createVenue());
+    const path = `/events/${id}`;
+    const cancel = (token: string) => post(`${path}/cancel`, token, {});
+    expect((await cancel(organizer)).statusCode).toBe(409);
+    expect((await post(`${path}/publish`, organizer, { prices })).statusCode).toBe(200);
+    expect((await cancel(otherOrganizer)).statusCode).toBe(403);
+    const results = await Promise.all([cancel(organizer), cancel(organizer)]);
+    expect(results.map(r => r.statusCode).sort()).toEqual([200, 409]);
+    expect((await get(path)).json().status).toBe("cancelled");
+    expect((await get("/events")).json().events).toEqual([]);
+    expect((await get(`${path}/seats`)).statusCode).toBe(409);
+    expect((await post(`${path}/publish`, organizer, { prices })).statusCode).toBe(409);
+  });
+
+  it("rejects missing events and events that have started", async () => {
+    expect((await post(`/events/${randomUUID()}/cancel`, organizer, {})).statusCode).toBe(404);
+    const id = await createEvent(await createVenue());
+    await post(`/events/${id}/publish`, organizer, { prices });
+    await prisma.event.update({ where: { id }, data: { startsAt: new Date(inDays(-1)) } });
+    expect((await post(`/events/${id}/cancel`, organizer, {})).statusCode).toBe(409);
+    expect((await get(`/events/${id}`)).json().status).toBe("published");
   });
 });
