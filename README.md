@@ -21,7 +21,7 @@ We are building a backend where users browse events, pick seats on a seat map, h
 | --- | --- |
 | Guest | Browse events and seat maps |
 | Customer | Join queue, hold seats, book, pay, cancel |
-| Organizer | Create venues and events, set prices, publish, view sales |
+| Organizer | Create venues and events, set prices, publish, cancel events, view sales |
 
 ## 2. Features and rules
 
@@ -268,10 +268,12 @@ Base path `/api/v1`. Auth uses `Authorization: Bearer <token>`.
 | Method and path | Who | Purpose | Owner |
 | --- | --- | --- | --- |
 | POST /auth/register, /auth/login | Guest | Account and tokens | A |
-| POST /auth/refresh, /auth/logout | Customer | Rotate or revoke | A |
+| POST /auth/refresh, /auth/logout | Customer or organizer | Rotate or revoke | A |
+| GET, PATCH, DELETE /users/me | Customer or organizer | View, edit or delete own account | A |
 | POST /venues, /venues/:id/seats | Organizer | Venue and seats | A |
 | POST /events | Organizer | Create draft | A |
 | POST /events/:id/publish | Organizer | Set prices, create inventory | A |
+| POST /events/:id/cancel | Organizer | Cancel own upcoming published event | A |
 | GET /events, /events/:id | Guest | List (cursor pagination) and detail | A |
 | GET /events/:id/seats | Guest | Seat map with live status | A |
 | POST /events/:id/queue | Customer | Join queue | A |

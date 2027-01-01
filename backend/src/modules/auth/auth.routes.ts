@@ -8,13 +8,13 @@ export default async function authRoutes(app: FastifyInstance) {
     global: false,
     errorResponseBuilder: (_req, context) => ({
       statusCode: context.statusCode,
-      error: "RATE_LIMITED",
+      code: "RATE_LIMITED",
       message: `Too many requests, try again in ${context.after}`,
     }),
   });
 
   app.post("/register", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, registerHandler);
-  app.post("/login", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, loginHandler);
+  app.post("/login", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, loginHandler);
   app.post("/refresh", refreshHandler);
   app.post("/logout", logoutHandler);
 }

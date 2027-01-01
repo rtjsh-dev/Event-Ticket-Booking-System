@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { createHash, randomUUID } from "node:crypto";
+import * as argon2 from "@node-rs/argon2";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "../../shared/db/prisma.js";
@@ -54,7 +55,7 @@ function makeTokenPair(user: AuthUser) {
 }
 
 export async function register(input: { username: string; email: string; password: string; role: Role }) {
-  const passwordHash = await bcrypt.hash(input.password, 12);
+  const passwordHash = await argon2.hash(input.password);
   const user = await prisma.user.create({
     data: { username: input.username, email: input.email.toLowerCase(), passwordHash, role: input.role },
   });
@@ -66,8 +67,18 @@ export async function login(input: { identifier: string; password: string }) {
   const user = await prisma.user.findFirst({
     where: { OR: [{ email: identifier }, { username: identifier }] },
   });
-  const matches = user ? await bcrypt.compare(input.password, user.passwordHash) : false;
-  if (!user || !matches) return null;
+  if (!user) return null;
+
+  if (user.passwordHash.startsWith("$2")) {
+    if (!(await bcrypt.compare(input.password, user.passwordHash))) return null;
+    // Only upgrade the exact hash verified above, even during concurrent logins.
+    await prisma.user.updateMany({
+      where: { id: user.id, passwordHash: user.passwordHash },
+      data: { passwordHash: await argon2.hash(input.password) },
+    });
+  } else if (!user.passwordHash.startsWith("$argon2id$") || !(await argon2.verify(user.passwordHash, input.password))) {
+    return null;
+  }
   return issueTokens(user);
 }
 
