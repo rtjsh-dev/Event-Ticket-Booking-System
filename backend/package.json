@@ -4,11 +4,13 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --dir src",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "dev": "tsx watch src/app.ts",
     "build": "pnpm db:generate && tsc -p tsconfig.json",
     "start": "node dist/app.js",
     "db:up": "docker compose up -d postgres",
+    "db:test:up": "docker compose up -d --wait postgres-test",
     "db:down": "docker compose down",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev"
@@ -17,6 +19,7 @@
   "type": "module",
   "dependencies": {
     "@fastify/rate-limit": "^11.3.1",
+    "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",

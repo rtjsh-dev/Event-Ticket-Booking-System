@@ -1,3 +1,4 @@
+import { AppError } from "../../shared/errors/app-error.js";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { login, register, revokeRefreshToken, rotateRefreshToken } from "./auth.service.js";
@@ -19,49 +20,42 @@ const loginBody = z.strictObject({
 });
 const refreshBody = z.strictObject({ refreshToken: z.string().min(1) });
 
-const badBody = (reply: FastifyReply, error: z.ZodError) =>
-  reply.code(400).send({ error: "INVALID_REQUEST", message: z.prettifyError(error) });
-
 export async function registerHandler(req: FastifyRequest, reply: FastifyReply) {
-  const parsed = registerBody.safeParse(req.body);
-  if (!parsed.success) return badBody(reply, parsed.error);
+  const body = registerBody.parse(req.body);
   try {
     const result = await register({
-      ...parsed.data,
-      username: parsed.data.username.toLowerCase(),
-      email: parsed.data.email.toLowerCase(),
+      ...body,
+      username: body.username.toLowerCase(),
+      email: body.email.toLowerCase(),
     });
     return reply.code(201).send(result);
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
-      return reply.code(409).send({ error: "ACCOUNT_EXISTS", message: "Email or username is already registered" });
+      throw new AppError(409, "ACCOUNT_EXISTS", "Email or username is already registered");
     }
     throw error;
   }
 }
 
 export async function loginHandler(req: FastifyRequest, reply: FastifyReply) {
-  const parsed = loginBody.safeParse(req.body);
-  if (!parsed.success) return badBody(reply, parsed.error);
+  const body = loginBody.parse(req.body);
   const result = await login({
-    identifier: parsed.data.identifier ?? parsed.data.email ?? parsed.data.username!,
-    password: parsed.data.password,
+    identifier: body.identifier ?? body.email ?? body.username!,
+    password: body.password,
   });
-  if (!result) return reply.code(401).send({ error: "INVALID_CREDENTIALS", message: "Invalid email/username or password" });
+  if (!result) throw new AppError(401, "UNAUTHORIZED", "Invalid email/username or password");
   return reply.send(result);
 }
 
 export async function refreshHandler(req: FastifyRequest, reply: FastifyReply) {
-  const parsed = refreshBody.safeParse(req.body);
-  if (!parsed.success) return badBody(reply, parsed.error);
-  const result = await rotateRefreshToken(parsed.data.refreshToken);
-  if (!result) return reply.code(401).send({ error: "INVALID_REFRESH_TOKEN", message: "Refresh token is invalid or expired" });
+  const body = refreshBody.parse(req.body);
+  const result = await rotateRefreshToken(body.refreshToken);
+  if (!result) throw new AppError(401, "UNAUTHORIZED", "Refresh token is invalid or expired");
   return reply.send(result);
 }
 
 export async function logoutHandler(req: FastifyRequest, reply: FastifyReply) {
-  const parsed = refreshBody.safeParse(req.body);
-  if (!parsed.success) return badBody(reply, parsed.error);
-  await revokeRefreshToken(parsed.data.refreshToken);
+  const body = refreshBody.parse(req.body);
+  await revokeRefreshToken(body.refreshToken);
   return reply.code(204).send();
 }
